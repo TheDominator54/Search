@@ -138,23 +138,27 @@ struct SideBar: View {
 
     /// The window's buttons' corner: gone in full screen, where macOS takes
     /// them away, and back, forward and reload move up to the edge (idea 184);
-    /// kept for Search's own there when Settings asks (idea 1679).
+    /// kept for Search's own there when Settings asks (idea 1679). Away, the
+    /// navigation row shares the room that opens as the buttons slide in.
+    private var reveal: SidebarLightsReveal { browser.sidebarLightsReveal }
+    /// The lights as away for the row: in full screen, and not sliding in.
+    private var lightsAway: Bool { browser.lightsAway && reveal.amount == 0 }
     private var lights: CGFloat {
-        SideBar.lights(width, lightsAway: browser.lightsAway, fold: fold, prefs: prefs)
+        SideBar.lights(width, lightsAway: false, fold: fold, prefs: prefs) * (browser.lightsAway ? reveal.amount : 1)
     }
     /// The fold door, where it fits (SideBar.folds).
-    private var fold: Bool { SideBar.folds(prefs, width: width, lightsAway: browser.lightsAway) }
+    private var fold: Bool { SideBar.folds(prefs, width: width, lightsAway: lightsAway) }
 
     /// What is left of the lights' row right of back, forward and reload.
-    private var beyondHelm: CGFloat { SideBar.beyondHelm(width, lightsAway: browser.lightsAway, fold: fold, prefs: prefs) }
+    private var beyondHelm: CGFloat { SideBar.beyondHelm(width, lightsAway: lightsAway, fold: fold, prefs: prefs) }
     /// The room right of the helm at the width let go at, for the doors up
     /// there: how many pinned extensions show, not changing under the pointer.
     private var upRoom: CGFloat {
-        max(SideBar.beyondHelm(prefs.columnWidth, lightsAway: browser.lightsAway,
-                               fold: SideBar.folds(prefs, width: prefs.columnWidth, lightsAway: browser.lightsAway), prefs: prefs), SideFoot.keptWidth(prefs, spaces: SpaceButtons.count(for: browser), dot: browser.showsSpaces))
+        max(SideBar.beyondHelm(prefs.columnWidth, lightsAway: lightsAway,
+                               fold: SideBar.folds(prefs, width: prefs.columnWidth, lightsAway: lightsAway), prefs: prefs), SideFoot.keptWidth(prefs, spaces: SpaceButtons.count(for: browser), dot: browser.showsSpaces))
     }
     private var doorsUp: Bool {
-        SideBar.doorsUp(prefs, width: width, lightsAway: browser.lightsAway, spaces: SpaceButtons.count(for: browser), dot: browser.showsSpaces)
+        SideBar.doorsUp(prefs, width: width, lightsAway: lightsAway, spaces: SpaceButtons.count(for: browser), dot: browser.showsSpaces)
     }
     /// Where the doors are: up in the lights' row or down at the foot. Not
     /// doorsUp itself: while the edge is held, the doors up there stay up as
@@ -198,6 +202,10 @@ struct SideBar: View {
         guard narrows else { return (false, min(Metrics.sideMax, max(Metrics.sideMin, wanted))) }
         if wanted < Metrics.narrowLine { return (true, nil) }
         return (false, min(Metrics.sideMax, wanted))
+    }
+
+    @MainActor private static func lightsRoom(_ width: CGFloat, prefs: Preferences) -> CGFloat {
+        max(0, min(Metrics.sideLights, width - 20 - Metrics.helmDoors(prefs)))
     }
 
     /// `prefs`: back, forward and reload as Settings leaves them (idea 815).
@@ -265,6 +273,7 @@ struct SideBar: View {
                     DragStrip(trailing: doorsTop ? upRoom + 10 : 0, menu: columnMenu)
                 }
                 .frame(height: Metrics.strip)
+                .offset(y: reveal.top)
             }
 
             VStack(alignment: .leading, spacing: 0) {
@@ -309,6 +318,8 @@ struct SideBar: View {
                                 .accessibilityHidden(!doorsTop)
                         }
                     }
+                    .offset(y: reveal.top)
+                    .zIndex(reveal.top > 0 ? 1 : 0)
                     // The page's address, when it is to be in sight here and
                     // not above the page (Toolbar).
                     if prefs.addressLine && !prefs.toolbar {

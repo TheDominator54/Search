@@ -1343,12 +1343,13 @@ struct ContentView: View {
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
             .animation(browser.fieldShowing ? Motion.settle : Motion.quick, value: browser.fieldShowing)
-            // The menu bar brought down in full screen takes the top: the bars
-            // start under it (see FullScreenReveal).
+            // The horizontal tabs leave room for the native full-screen
+            // title bar as it comes down (see FullScreenReveal).
             .padding(.top, browser.revealInset)
             .ignoresSafeArea()
             .background(windowSetup)
             .onChange(of: browser.prefs.sidebar) { _, _ in
+                measureReveal()
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
             .onChange(of: browser.asCards) { _, _ in
@@ -1367,8 +1368,12 @@ struct ContentView: View {
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
             .onChange(of: browser.prefs.sidePosition) { _, _ in
+                measureReveal()
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
+            .onChange(of: browser.prefs.iconColumn) { _, _ in measureReveal() }
+            .onChange(of: browser.folded) { _, _ in measureReveal() }
+            .onChange(of: browser.peeking) { _, _ in measureReveal() }
             .onChange(of: browser.prefs.columnWidth) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
@@ -1432,6 +1437,7 @@ struct ContentView: View {
                 if let window = ours(note) {
                     browser.fullScreen = window.styleMask.contains(.fullScreen)
                     browser.paintGround(window)
+                    measureReveal()
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
@@ -1633,6 +1639,12 @@ struct ContentView: View {
             room = chrome
             farRoom = farGap
         }
+    }
+
+    /// The full-screen reveal sizes its slide-in again for the layout now.
+    private func measureReveal() {
+        guard let window else { return }
+        FullScreenReveal.of(window, browser: browser).measure()
     }
 
     /// Put the resting circles in the title bar, exactly over the buttons.
